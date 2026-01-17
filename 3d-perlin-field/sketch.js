@@ -2,22 +2,32 @@ let agents = [];
 let gui;
 
 const colors = [
-  [134, 48, 70],
-  [85, 48, 82],
-  [59, 57, 96],
-  [70, 53, 89]
+  [
+    [134, 48, 70],
+    [85, 48, 82],
+    [59, 57, 96],
+    [70, 53, 89]
+  ],
+  [
+    [43, 97, 100],
+    [34, 98, 96],
+    [23, 98, 91],
+    [12, 99, 86],
+    [0, 100, 82],
+    [354, 96, 42]
+  ]
 ]
 
 let settings = {
-  numParticles: 10,
-  res: 0.03,
-  lifespan: 200,
-  boxSize: 500,
+  gridCount: 10,
+  res: 0.001,
+  boxSize: 300,
   showBox: true,
   speed: 0.005,
   timeOffset: 0,
   damping: 0.8,
-  edges: false,
+  edges: true,
+  reset: function() { initGrid(); }
 }
 
 function setup() {
@@ -27,13 +37,15 @@ function setup() {
   noFill();
 
   gui = new dat.GUI();
-  gui.add(settings, 'numParticles', 1, 20);
-  gui.add(settings, 'res', 0.005, 0.1);
-  gui.add(settings, 'lifespan', 10, 400);
-  gui.add(settings, 'boxSize', 10, 500);
+  gui.add(settings, 'gridCount', 2, 30).step(1).onFinishChange(initGrid);
+  gui.add(settings, 'res', 0.005, 0.012);
+  gui.add(settings, 'boxSize', 10, 800).onFinishChange(initGrid);
   gui.add(settings, 'showBox');
   gui.add(settings, 'damping', 0.4, 1);
-  gui.add(settings, 'edges');
+  // gui.add(settings, 'edges');
+  gui.add(settings, 'reset');
+
+  initGrid();
 }
 
 function draw() {  
@@ -50,8 +62,6 @@ function draw() {
 
   settings.timeOffset += (deltaTime * 0.05) * settings.speed;
 
-  for (let i = 0; i < settings.numParticles; i++) agents.push(createAgent());
-
   for (const agent of agents) {
     moveAgent(agent);
     if (settings.edges) checkEdge(agent);
@@ -60,21 +70,32 @@ function draw() {
     strokeWeight(3);
     point(agent.position.x, agent.position.y, agent.position.z);
   }
-
-  cleanup()
 }
 
-function createAgent() {
+function initGrid() {
+  agents = [];
+  let count = settings.gridCount;
+  let step = count > 1 ? settings.boxSize / (count - 1) : 0;
+  let start = count > 1 ? -settings.boxSize / 2 : 0;
+
+  for (let i = 0; i < count; i++) {
+    for (let j = 0; j < count; j++) {
+      for (let k = 0; k < count; k++) {
+        let x = start + i * step;
+        let y = start + j * step;
+        let z = start + k * step;
+        agents.push(createAgent(x, y, z));
+      }
+    }
+  }
+}
+
+function createAgent(x, y, z) {
   let agent = {
-    position: createVector(
-      random(-settings.boxSize / 2, settings.boxSize / 2),
-      random(-settings.boxSize / 2, settings.boxSize / 2),
-      random(-settings.boxSize / 2, settings.boxSize / 2),
-    ),
+    position: createVector(x, y, z),
     velocity: createVector(0, 0, 0),
     maxSpeed: 1,
-    lifespan: settings.lifespan,
-    color: random(colors),
+    color: random(colors[1]),
   };
 
   return agent;
@@ -87,8 +108,6 @@ function moveAgent(agent) {
   agent.velocity.mult(settings.damping);
   agent.velocity.limit(agent.maxSpeed);
   agent.position.add(agent.velocity);
-
-  agent.lifespan--;
 }
 
 function flowFieldForce(agent) {
@@ -113,10 +132,4 @@ function checkEdge(agent) {
   if (agent.position.y < -half) agent.position.y = half;
   if (agent.position.z > half) agent.position.z = -half;
   if (agent.position.z < -half) agent.position.z = half;
-}
-
-function cleanup() {
-  for (let i = agents.length - 1; i >= 0; i--) {
-    if (agents[i].lifespan <= 0) agents.splice(i, 1);
-  }
 }
